@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import pers.clare.hisql.data.entity.User;
 import pers.clare.hisql.data.entity.UserSimple;
 import pers.clare.hisql.data.repository.CustomRepository;
@@ -449,9 +450,15 @@ class SQLRepositoryTest {
     void whereInThrow() {
         String account = "";
         Long[] array = new Long[0];
-        assertThrows(IllegalArgumentException.class, () -> customRepository.findAll(array, account));
+        var arrayFailure = assertThrows(InvalidDataAccessApiUsageException.class,
+                () -> customRepository.findAll(array, account));
+        assertInstanceOf(IllegalArgumentException.class, arrayFailure.getMostSpecificCause());
+        assertEquals("SQL WHERE IN doesn't empty value", arrayFailure.getMostSpecificCause().getMessage());
         List<Long> list = new ArrayList<>();
-        assertThrows(IllegalArgumentException.class, () -> customRepository.findAll(list, account));
+        var listFailure = assertThrows(InvalidDataAccessApiUsageException.class,
+                () -> customRepository.findAll(list, account));
+        assertInstanceOf(IllegalArgumentException.class, listFailure.getMostSpecificCause());
+        assertEquals("SQL WHERE IN doesn't empty value", listFailure.getMostSpecificCause().getMessage());
 
         Long[] nullArray = null;
         assertThrows(HiSqlException.class, () -> customRepository.findAll(nullArray, account));

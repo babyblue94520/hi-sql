@@ -20,8 +20,20 @@ Hi SQL uses native SQL directly, allowing developers to have full control over q
 
 ## Requirements
 
-* Spring Framework 5+
-* Java 11+
+* Spring Boot 3.x / Spring Framework 6.x
+* Java 17+
+
+Hi SQL 2.0.0 is built and tested with Spring Boot 3.5.16.
+
+### Migrating from 1.x
+
+Version 2.0.0 moves entity mapping annotations from `javax.persistence` to `jakarta.persistence`. Update imports for
+`@Table`, `@Column`, `@Id`, `@GeneratedValue`, and `@Transient`, and replace any direct `javax.persistence-api`
+dependency with `jakarta.persistence-api`. `javax.sql.DataSource` remains unchanged because it is part of Java JDBC.
+
+For Spring Boot 2 / Spring Framework 5 applications, continue using Hi SQL 1.x. See
+the [Spring Boot 3 migration guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Migration-Guide)
+for application-level changes.
 
 ## Features
 
@@ -32,6 +44,16 @@ Hi SQL uses native SQL directly, allowing developers to have full control over q
 * **Spring Integration**: Full support for `@Transactional` transaction management.
 
 ## Quick Start
+
+### Maven Dependency
+
+```xml
+<dependency>
+    <groupId>io.github.babyblue94520</groupId>
+    <artifactId>hi-sql</artifactId>
+    <version>2.0.0</version>
+</dependency>
+```
 
 ### Configuration
 

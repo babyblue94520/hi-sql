@@ -1,8 +1,7 @@
 package pers.clare.hisql.data.entity;
 
+import jakarta.persistence.*;
 import lombok.*;
-
-import javax.persistence.*;
 
 @ToString
 @Getter

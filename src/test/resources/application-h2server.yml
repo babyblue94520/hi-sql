@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:mydb;MODE=MYSQL;DATABASE_TO_UPPER=FALSE
+    url: jdbc:h2:mem:mydb;MODE=MYSQL;DATABASE_TO_UPPER=FALSE;NON_KEYWORDS=USER,VALUE
     driverClassName: org.h2.Driver
     username: sa
     password: 123456

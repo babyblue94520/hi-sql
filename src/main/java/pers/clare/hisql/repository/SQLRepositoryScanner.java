@@ -1,6 +1,7 @@
 package pers.clare.hisql.repository;
 
 import lombok.extern.log4j.Log4j2;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanDefinitionHolder;
@@ -129,6 +130,7 @@ public class SQLRepositoryScanner extends ClassPathBeanDefinitionScanner {
             } else {
                 try {
                     Class<?> clazz = this.classLoader.loadClass(beanClassName);
+                    definition.setAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE, clazz);
                     ConstructorArgumentValues constructorArgumentValues = definition.getConstructorArgumentValues();
                     constructorArgumentValues.addGenericArgumentValue(clazz);
                     constructorArgumentValues.addGenericArgumentValue(serviceName);

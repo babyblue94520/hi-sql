@@ -20,8 +20,19 @@ Hi SQL 直接使用原生 SQL，讓開發者能完全掌握查詢邏輯，同時
 
 ## 系統需求
 
-* Spring Framework 5+
-* Java 11+
+* Spring Boot 3.x / Spring Framework 6.x
+* Java 17+
+
+Hi SQL 2.0.0 使用 Spring Boot 3.5.16 建置與測試。
+
+### 從 1.x 升級
+
+2.0.0 將實體映射註解從 `javax.persistence` 遷移至 `jakarta.persistence`。請更新 `@Table`、`@Column`、`@Id`、
+`@GeneratedValue` 與 `@Transient` 的 import，並將直接使用的 `javax.persistence-api` 相依改為 `jakarta.persistence-api`。
+`javax.sql.DataSource` 屬於 Java JDBC，維持原本的套件名稱。
+
+Spring Boot 2 / Spring Framework 5 專案請繼續使用 Hi SQL
+1.x。應用程式其他升級事項請參考 [Spring Boot 3 遷移指南](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Migration-Guide)。
 
 ## 特色
 
@@ -32,6 +43,16 @@ Hi SQL 直接使用原生 SQL，讓開發者能完全掌握查詢邏輯，同時
 * **Spring 整合**：完整支持 `@Transactional` 事務管理。
 
 ## 快速開始
+
+### Maven 相依
+
+```xml
+<dependency>
+    <groupId>io.github.babyblue94520</groupId>
+    <artifactId>hi-sql</artifactId>
+    <version>2.0.0</version>
+</dependency>
+```
 
 ### 配置 (Configuration)
 

@@ -1,5 +1,6 @@
 package pers.clare.hisql.util;
 
+import jakarta.persistence.Table;
 import lombok.experimental.UtilityClass;
 import pers.clare.hisql.exception.HiSqlException;
 import pers.clare.hisql.service.SQLBasicService;
@@ -7,7 +8,6 @@ import pers.clare.hisql.store.SQLCrudStore;
 import pers.clare.hisql.store.SQLStore;
 import pers.clare.hisql.store.SQLStoreColumn;
 
-import javax.persistence.Table;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;

@@ -1,4 +1,6 @@
 spring:
+  datasource:
+    url: jdbc:h2:mem:hisql;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER,VALUE
   sql:
     init:
       mode: always

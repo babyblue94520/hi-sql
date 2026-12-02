@@ -1,5 +1,9 @@
 package pers.clare.hisql.util;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Transient;
 import lombok.experimental.UtilityClass;
 import pers.clare.hisql.function.ResultSetConvertHandler;
 import pers.clare.hisql.service.SQLBasicService;
@@ -8,10 +12,6 @@ import pers.clare.hisql.support.field.FieldReflector;
 import pers.clare.hisql.support.field.FieldResultSetter;
 import pers.clare.hisql.support.field.FieldSetter;
 
-import javax.persistence.Column;
-import javax.persistence.GeneratedValue;
-import javax.persistence.Id;
-import javax.persistence.Transient;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.util.ArrayList;

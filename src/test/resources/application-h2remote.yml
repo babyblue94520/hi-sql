@@ -3,7 +3,7 @@ spring:
     init:
       mode: always
   datasource:
-    url: jdbc:h2:tcp://localhost:${h2.port:3390}/mem:mydb
+    url: jdbc:h2:tcp://localhost:${h2.port:3390}/mem:mydb;NON_KEYWORDS=USER,VALUE
     driverClassName: org.h2.Driver
     username: sa
     password: 123456
