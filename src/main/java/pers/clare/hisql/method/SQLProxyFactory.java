@@ -25,7 +25,7 @@ public class SQLProxyFactory {
         if (SQLCrudRepository.class.isAssignableFrom(clazz)) {
             target = new SQLCrudRepositoryImpl<>(service, clazz);
         } else {
-            target = new SQLRepositoryImpl<>(service);
+            target = new SQLRepositoryImpl<>(service, clazz);
         }
         proxyFactory.setInterfaces(clazz);
         proxyFactory.addAdvisor(ExposeInvocationInterceptor.ADVISOR);

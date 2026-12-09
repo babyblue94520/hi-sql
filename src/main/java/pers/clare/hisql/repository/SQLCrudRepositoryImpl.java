@@ -31,7 +31,7 @@ public class SQLCrudRepositoryImpl<E, K> extends SQLRepositoryImpl<SQLService> i
 
     @SuppressWarnings("unchecked")
     public SQLCrudRepositoryImpl(SQLService sqlService, Class<E> repositoryClass) {
-        super(sqlService);
+        super(sqlService, repositoryClass);
         Type[] types = TypeUtil.findTypes(repositoryClass);
         Class<E> entityClass = (Class<E>) types[0];
         sqlStore = SQLStoreFactory.buildCrud(sqlService, entityClass);
@@ -59,13 +59,14 @@ public class SQLCrudRepositoryImpl<E, K> extends SQLRepositoryImpl<SQLService> i
     }
 
     public long count() {
-        Long count = sqlService.find(Long.class, sqlStore.getCount());
+        Long count = sqlService.find(request(sqlStore.getCount()), Long.class);
         return count == null ? 0 : count;
     }
 
     public long count(E entity) {
         try {
-            Long count = sqlService.find(Long.class, SQLQueryUtil.setValue(sqlStore.getCountById(), sqlStore.getKeyColumns(), entity), sqlStore);
+            String sql = SQLQueryUtil.setValue(sqlStore.getCountById(), sqlStore.getKeyColumns(), entity);
+            Long count = sqlService.find(request(sql, sqlStore), Long.class);
             return count == null ? 0 : count;
         } catch (HiSqlException e) {
             throw e;
@@ -76,7 +77,7 @@ public class SQLCrudRepositoryImpl<E, K> extends SQLRepositoryImpl<SQLService> i
 
     public long countById(K k) {
         try {
-            Long count = sqlService.find(Long.class, keySQLBuilder.apply(sqlStore.getCountById(), k));
+            Long count = sqlService.find(request(keySQLBuilder.apply(sqlStore.getCountById(), k)), Long.class);
             return count == null ? 0 : count;
         } catch (HiSqlException e) {
             throw e;
@@ -86,104 +87,104 @@ public class SQLCrudRepositoryImpl<E, K> extends SQLRepositoryImpl<SQLService> i
     }
 
     public List<E> findAll(Sort sort) {
-        return sqlService.findAll(sqlStore, sqlStore.getSelect(), sort);
+        return sqlService.findAll(request(sqlStore.getSelect()), sqlStore, sort);
     }
 
     @Override
     public Page<E> page(Pagination pagination) {
-        return sqlService.page(sqlStore, pagination);
+        return sqlService.page(request(sqlStore.getSelect()), sqlStore, pagination);
     }
 
     public List<E> findAll() {
-        return sqlService.findAll(sqlStore, sqlStore.getSelect());
+        return sqlService.findAll(request(sqlStore.getSelect()), sqlStore);
     }
 
     public E findById(K k) {
-        return sqlService.find(sqlStore, keySQLBuilder.apply(sqlStore.getSelectById(), k));
+        return sqlService.find(request(keySQLBuilder.apply(sqlStore.getSelectById(), k)), sqlStore);
     }
 
     public final List<E> findAllByIds(K[] ks) {
-        return sqlService.findAll(sqlStore, keysSQLBuilder.apply(sqlStore.getSelectByIds(), ks));
+        return sqlService.findAll(request(keysSQLBuilder.apply(sqlStore.getSelectByIds(), ks)), sqlStore);
     }
 
     public E find(E e) {
-        return sqlService.find(sqlStore, e);
+        return sqlService.find(sqlStore, e, caller);
     }
 
     public E insert(E e) {
-        return sqlService.insert(sqlStore, e);
+        return sqlService.insert(sqlStore, e, caller);
     }
 
     public int update(E e) {
-        return sqlService.update(sqlStore, e);
+        return sqlService.update(sqlStore, e, caller);
     }
 
     public int delete(E e) {
-        return sqlService.delete(sqlStore, e);
+        return sqlService.delete(sqlStore, e, caller);
     }
 
     public int deleteById(K k) {
-        return sqlService.update(keySQLBuilder.apply(sqlStore.getDeleteById(), k));
+        return sqlService.update(request(keySQLBuilder.apply(sqlStore.getDeleteById(), k)));
     }
 
     public int deleteByIds(K[] ks) {
-        return sqlService.update(keysSQLBuilder.apply(sqlStore.getDeleteByIds(), ks));
+        return sqlService.update(request(keysSQLBuilder.apply(sqlStore.getDeleteByIds(), ks)));
     }
 
     @Override
     public Collection<E> insertAll(Collection<E> entities) {
-        return sqlService.insertAll(sqlStore, entities);
+        return sqlService.insertAll(sqlStore, entities, caller);
     }
 
     @Override
     public E[] insertAll(E[] entities) {
-        return sqlService.insertAll(sqlStore, entities);
+        return sqlService.insertAll(sqlStore, entities, caller);
     }
 
     @Override
     public int[] updateAll(Collection<E> entities) {
-        return sqlService.updateAll(sqlStore, entities);
+        return sqlService.updateAll(sqlStore, entities, caller);
     }
 
     @Override
     public int[] updateAll(E[] entities) {
-        return sqlService.updateAll(sqlStore, entities);
+        return sqlService.updateAll(sqlStore, entities, caller);
     }
 
     @Override
     public int deleteAll() {
-        return sqlService.update(sqlStore.getDelete());
+        return sqlService.update(request(sqlStore.getDelete()));
     }
 
     @Override
     public int[] deleteAll(Collection<E> entities) {
-        return sqlService.deleteAll(sqlStore, entities);
+        return sqlService.deleteAll(sqlStore, entities, caller);
     }
 
     @Override
     public int[] deleteAll(E[] entities) {
-        return sqlService.deleteAll(sqlStore, entities);
+        return sqlService.deleteAll(sqlStore, entities, caller);
     }
 
 
     @Override
     public <T> T findByObject(T object) {
-        return sqlService.findByObject(object);
+        return sqlService.findByObject(object, caller);
     }
 
     @Override
     public <T> T insertByObject(T object) {
-        return sqlService.insertByObject(object);
+        return sqlService.insertByObject(object, caller);
     }
 
     @Override
     public <T> int updateByObject(T object) {
-        return sqlService.updateByObject(object);
+        return sqlService.updateByObject(object, caller);
     }
 
     @Override
     public <T> int deleteByObject(T object) {
-        return sqlService.deleteByObject(object);
+        return sqlService.deleteByObject(object, caller);
     }
 
 

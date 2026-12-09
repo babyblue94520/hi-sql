@@ -2,6 +2,7 @@ package pers.clare.hisql.page;
 
 import pers.clare.hisql.exception.HiSqlException;
 import pers.clare.hisql.service.SQLTypeService;
+import pers.clare.hisql.store.SQLRequest;
 
 public interface PaginationMode {
 
@@ -85,7 +86,19 @@ public interface PaginationMode {
             , Object[] parameters
     ) {
         String totalSql = "SELECT COUNT(*) FROM(" + sql + ")t";
-        Long total = service.find(Long.class, totalSql, parameters);
+        return requireTotal(totalSql, service.find(Long.class, totalSql, parameters));
+    }
+
+    /**
+     * Executes the count using the request options. Override for custom count SQL with statement options.
+     */
+    default long getTotal(SQLTypeService service, SQLRequest request) {
+        if (!request.hasMetadata()) return getTotal(service, request.getSql(), request.getParameters());
+        String totalSql = "SELECT COUNT(*) FROM(" + request.getSql() + ")t";
+        return requireTotal(totalSql, service.find(request.withSql(totalSql), Long.class));
+    }
+
+    private static long requireTotal(String totalSql, Long total) {
         if (total == null) {
             throw new HiSqlException(String.format("Query total error.(%s)", totalSql));
         }
@@ -99,5 +112,13 @@ public interface PaginationMode {
             , Object[] parameters
     ) {
         return getTotal(service, sql, parameters);
+    }
+
+    /**
+     * Executes the virtual count using the request options. Override for custom estimates with statement options.
+     */
+    default long getVirtualTotal(SQLTypeService service, SQLRequest request) {
+        if (!request.hasMetadata()) return getVirtualTotal(service, request.getSql(), request.getParameters());
+        return getTotal(service, request);
     }
 }

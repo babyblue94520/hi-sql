@@ -1,6 +1,7 @@
 package pers.clare.hisql.exception;
 
 import lombok.Getter;
+import pers.clare.hisql.support.RepositoryMethod;
 
 import java.sql.SQLException;
 
@@ -8,6 +9,7 @@ import java.sql.SQLException;
 @SuppressWarnings("unused")
 public class HiSqlException extends RuntimeException {
     private final SQLException sqlException;
+    private String repositoryMethodSignature;
 
     public HiSqlException(String message, Object... args) {
         super(String.format(message, args));
@@ -35,6 +37,18 @@ public class HiSqlException extends RuntimeException {
         } else {
             sqlException = null;
         }
+    }
+
+    public HiSqlException withRepositoryMethod(RepositoryMethod repositoryMethod) {
+        if (repositoryMethodSignature == null) repositoryMethodSignature = repositoryMethod.toString();
+        return this;
+    }
+
+    @Override
+    public String getMessage() {
+        String message = super.getMessage();
+        if (repositoryMethodSignature == null) return message;
+        return message == null ? repositoryMethodSignature : '[' + repositoryMethodSignature + "] " + message;
     }
 
 }

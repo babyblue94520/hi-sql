@@ -17,10 +17,28 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import pers.clare.hisql.annotation.EnableHiSql;
+import pers.clare.hisql.annotation.HiSql;
+import pers.clare.hisql.annotation.SqlOptions;
+import pers.clare.hisql.function.PreparedStatementCallback;
+import pers.clare.hisql.page.Page;
+import pers.clare.hisql.page.Pagination;
+import pers.clare.hisql.page.impl.H2PaginationMode;
 import pers.clare.hisql.repository.SQLCrudRepository;
+import pers.clare.hisql.service.SQLService;
+import pers.clare.hisql.store.SQLRequest;
+import pers.clare.hisql.support.StatementOptions;
+
+import javax.sql.DataSource;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,6 +58,15 @@ class Boot3CompatibilityTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private SQLService sqlService;
+
+    @Autowired
+    private DataSource dataSource;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void createTable() {
@@ -109,11 +136,86 @@ class Boot3CompatibilityTest {
         assertEquals(0, repository.count());
     }
 
+    @Test
+    void limitsRepositoryAndRequestRowsWhileCountingAllMatchingRecords() {
+        long first = service.insert("matching").getId();
+        service.insert("matching");
+        service.insert("other");
+
+        Page<Long> page = repository.findLimitedPage("matching", Pagination.of(0, 5));
+        assertEquals(List.of(first), page.getRecords());
+        assertEquals(2, page.getTotal());
+
+        Pagination virtualPagination = Pagination.of(0, 5);
+        virtualPagination.setVirtualTotal(true);
+        Page<Long> virtualPage = repository.findLimitedPage("matching", virtualPagination);
+        assertEquals(List.of(first), virtualPage.getRecords());
+        assertTrue(virtualPage.getTotal() >= page.getTotal());
+
+        SQLRequest request = SQLRequest.of("SELECT id FROM boot3_records WHERE display_name = ? ORDER BY id", "matching");
+        assertEquals(List.of(first), sqlService.findAll(request.withOptions(new StatementOptions(1, 1, 3)), Long.class));
+        assertEquals(2, sqlService.findAll(request, Long.class).size());
+
+        List<Long> plainStatementRows = sqlService.findAll(SQLRequest.of("SELECT id FROM boot3_records ORDER BY id")
+                .withOptions(new StatementOptions(1, 1, 0)), Long.class);
+        assertEquals(List.of(first), plainStatementRows);
+    }
+
+    @Test
+    void appliesOnlyTheStatementOptionsTimeoutAndRestoresTheConnectionOnFailure() {
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setTimeout(2);
+        transaction.executeWithoutResult(status -> {
+            int previous = connectionTimeout();
+            assertEquals(3, repository.inspectOptions(statement -> {
+                assertEquals(1, statement.getMaxRows());
+                assertEquals(1, statement.getFetchSize());
+                assertEquals(List.of(1L, 2L), sqlService.findAll(Long.class, "SELECT X FROM SYSTEM_RANGE(1, 2)"));
+                return statement.getQueryTimeout();
+            }));
+            assertEquals(previous, connectionTimeout());
+
+            assertThrows(RuntimeException.class, () -> repository.inspectOptions(statement -> {
+                throw new SQLException("callback failure");
+            }));
+            assertEquals(previous, connectionTimeout());
+            assertEquals(previous, repository.inspectTransactionTimeout(statement -> statement.getQueryTimeout()));
+
+            SQLRequest request = SQLRequest.of("SELECT 1");
+            int defaultTimeout = sqlService.query(request, result -> result.getStatement().getQueryTimeout());
+            int configuredTimeout = sqlService.query(request.withOptions(new StatementOptions(0, 0, 3)),
+                    result -> result.getStatement().getQueryTimeout());
+            assertEquals(previous, defaultTimeout);
+            assertEquals(3, configuredTimeout);
+            assertEquals(previous, connectionTimeout());
+        });
+    }
+
+    @Test
+    void appliesTransactionalAnnotationOnTheRepositoryProxy() {
+        int timeout = repository.inspectTransactionTimeout(statement -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            return statement.getQueryTimeout();
+        });
+        assertEquals(0, timeout);
+    }
+
+    private int connectionTimeout() {
+        var connection = DataSourceUtils.getConnection(dataSource);
+        try (Statement statement = connection.createStatement()) {
+            return statement.getQueryTimeout();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            DataSourceUtils.releaseConnection(connection, dataSource);
+        }
+    }
+
     @SpringBootConfiguration
     @EnableAutoConfiguration(exclude = {
             HibernateJpaAutoConfiguration.class, JpaRepositoriesAutoConfiguration.class
     })
-    @EnableHiSql(basePackageClasses = Boot3CompatibilityTest.class)
+    @EnableHiSql(basePackageClasses = Boot3CompatibilityTest.class, paginationMode = H2PaginationMode.class)
     static class TestApplication {
 
         @Bean
@@ -124,6 +226,17 @@ class Boot3CompatibilityTest {
 
     @Repository
     public interface ItemRepository extends SQLCrudRepository<Item, Long> {
+        @HiSql("SELECT id FROM boot3_records WHERE display_name = ? ORDER BY id")
+        @SqlOptions(fetchSize = 1, maxRows = 1, timeoutSeconds = 3)
+        Page<Long> findLimitedPage(String name, Pagination pagination);
+
+        @HiSql("SELECT 1")
+        @SqlOptions(fetchSize = 1, maxRows = 1, timeoutSeconds = 3)
+        int inspectOptions(PreparedStatementCallback<Integer> callback);
+
+        @HiSql("SELECT 1")
+        @Transactional(timeout = 5)
+        int inspectTransactionTimeout(PreparedStatementCallback<Integer> callback);
     }
 
     @Lazy

@@ -4,6 +4,8 @@ import pers.clare.hisql.exception.HiSqlException;
 import pers.clare.hisql.page.Pagination;
 import pers.clare.hisql.page.PaginationMode;
 import pers.clare.hisql.service.SQLTypeService;
+import pers.clare.hisql.store.SQLRequest;
+import pers.clare.hisql.util.ResultSetUtil;
 
 import java.math.BigInteger;
 import java.util.Map;
@@ -29,7 +31,17 @@ public class MySQLPaginationMode implements PaginationMode {
             , Object[] parameters
     ) {
         String virtualTotalSql = "EXPLAIN " + sql;
-        Map<String, Object> result = service.findMap(Object.class, virtualTotalSql, parameters);
+        return readVirtualTotal(virtualTotalSql, service.findMap(Object.class, virtualTotalSql, parameters));
+    }
+
+    @Override
+    public long getVirtualTotal(SQLTypeService service, SQLRequest request) {
+        if (!request.hasMetadata()) return getVirtualTotal(service, request.getSql(), request.getParameters());
+        String virtualTotalSql = "EXPLAIN " + request.getSql();
+        return readVirtualTotal(virtualTotalSql, service.query(request.withSql(virtualTotalSql), Object.class, ResultSetUtil::toMap));
+    }
+
+    private long readVirtualTotal(String virtualTotalSql, Map<String, Object> result) {
         BigInteger rows = (BigInteger) result.get("rows");
         if (rows == null) {
             throw new HiSqlException(String.format("Query virtual total error.(%s)", virtualTotalSql));

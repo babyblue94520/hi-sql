@@ -9,9 +9,11 @@ import pers.clare.hisql.page.Page;
 import pers.clare.hisql.page.Pagination;
 import pers.clare.hisql.page.PaginationMode;
 import pers.clare.hisql.page.Sort;
+import pers.clare.hisql.store.SQLRequest;
 import pers.clare.hisql.support.CommandTypeParser;
 import pers.clare.hisql.support.ResultSetConverter;
 import pers.clare.hisql.support.SqlLogContext;
+import pers.clare.hisql.support.StatementOptions;
 import pers.clare.hisql.util.PreparedStatementUtil;
 
 import javax.sql.DataSource;
@@ -98,11 +100,19 @@ public interface SQLBasicService {
             String sql
             , PreparedStatementCallback<R> callback
     ) {
-        SqlLogContext.debug(sql);
+        return executePrepared(SQLRequest.of(sql), callback);
+    }
+
+    private <R> R executePrepared(SQLRequest request, PreparedStatementCallback<R> callback) {
+        String sql = request.getSql();
+        StatementOptions options = request.getStatementOptions();
+        SqlLogContext.debug(request);
         Connection connection = null;
         try {
             connection = getConnection();
-            try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            try (PreparedStatement stmt = connection.prepareStatement(sql);
+                 var timeout = applyTimeout(stmt, options.timeoutSeconds())) {
+                applyRowOptions(stmt, options);
                 return callback.apply(stmt);
             }
         } catch (Exception e) {
@@ -136,29 +146,77 @@ public interface SQLBasicService {
             , Class<T> clazz
             , ResultSetHandler<T, R> resultSetHandler
     ) throws HiSqlException {
+        return query(sql, parameters, resultSet -> resultSetHandler.apply(getResultSetConverter(), resultSet, clazz));
+    }
+
+    default <R> R query(SQLRequest request, ResultSetCallback<R> callback) {
+        String sql = request.getSql();
+        Object[] parameters = request.getParameters();
+        if (!request.hasMetadata()) return query(sql, parameters, callback);
+
+        StatementOptions options = request.getStatementOptions();
+        SqlLogContext.debug(request);
         Connection connection = null;
-        ResultSet resultSet = null;
         try {
             connection = getConnection();
-            resultSet = query(connection, sql, parameters);
-            return resultSetHandler.apply(getResultSetConverter(), resultSet, clazz);
+            try (Statement statement = createStatement(connection, sql, parameters);
+                 var timeout = applyTimeout(statement, options.timeoutSeconds())) {
+                applyRowOptions(statement, options);
+                try (ResultSet resultSet = executeQuery(statement, sql, parameters)) {
+                    return callback.apply(resultSet);
+                }
+            }
         } catch (Exception e) {
             throw convertToHiSqlException(sql, e);
         } finally {
-            closeAll(sql, connection, resultSet);
+            releaseConnection(connection);
         }
+    }
+
+    default <T, R> R query(SQLRequest request, Class<T> type, ResultSetHandler<T, R> handler) {
+        if (!request.hasMetadata()) return query(request.getSql(), request.getParameters(), type, handler);
+        return query(request, resultSet -> handler.apply(getResultSetConverter(), resultSet, type));
+    }
+
+    private static void applyRowOptions(Statement statement, StatementOptions options) throws SQLException {
+        if (options.maxRows() > 0) statement.setMaxRows(options.maxRows());
+        if (options.fetchSize() > 0) {
+            int fetchSize = options.maxRows() == 0 ? options.fetchSize() : Math.min(options.fetchSize(), options.maxRows());
+            statement.setFetchSize(fetchSize);
+        }
+    }
+
+    private static QueryTimeout applyTimeout(Statement statement, int seconds) throws SQLException {
+        if (seconds == 0) return null;
+        int previous = statement.getQueryTimeout();
+        if (previous == seconds) return null;
+        statement.setQueryTimeout(seconds);
+        // Some drivers apply this setting to the whole connection.
+        return () -> statement.setQueryTimeout(previous);
     }
 
     default ResultSet query(Connection connection, String sql, Object[] parameters) throws SQLException {
         SqlLogContext.debug(sql);
-        if (parameters == null || parameters.length == 0) {
-            Statement statement = connection.createStatement();
-            return statement.executeQuery(sql);
-        } else {
-            PreparedStatement ps = connection.prepareStatement(sql);
-            PreparedStatementUtil.setValue(ps, parameters);
-            return ps.executeQuery();
+        Statement statement = createStatement(connection, sql, parameters);
+        try {
+            return executeQuery(statement, sql, parameters);
+        } catch (SQLException | RuntimeException | Error e) {
+            JdbcUtils.closeStatement(statement);
+            throw e;
         }
+    }
+
+    private static Statement createStatement(Connection connection, String sql, Object[] parameters) throws SQLException {
+        return parameters == null || parameters.length == 0
+                ? connection.createStatement() : connection.prepareStatement(sql);
+    }
+
+    private static ResultSet executeQuery(Statement statement, String sql, Object[] parameters) throws SQLException {
+        if (statement instanceof PreparedStatement prepared) {
+            PreparedStatementUtil.setValue(prepared, parameters);
+            return prepared.executeQuery();
+        }
+        return statement.executeQuery(sql);
     }
 
     default <T> T insert(
@@ -166,31 +224,42 @@ public interface SQLBasicService {
             , String sql
             , Object... parameters
     ) {
-        SqlLogContext.debug(sql);
+        return executeInsert(keyType, SQLRequest.of(sql, parameters));
+    }
+
+    default <T> T insert(SQLRequest request, Class<T> keyType) {
+        if (!request.hasMetadata()) return insert(keyType, request.getSql(), request.getParameters());
+        return executeInsert(keyType, request);
+    }
+
+    private <T> T executeInsert(Class<T> keyType, SQLRequest request) {
+        String sql = request.getSql();
+        Object[] parameters = request.getParameters();
+        SqlLogContext.debug(request);
         if (keyType == null) throw new HiSqlException("GeneratedKey type can not null!");
         Connection connection = null;
-        ResultSet resultSet = null;
         try {
             connection = getConnection();
-            Statement statement;
-            if (parameters == null || parameters.length == 0) {
-                statement = connection.createStatement();
-                statement.executeUpdate(sql, Statement.RETURN_GENERATED_KEYS);
-            } else {
-                PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-                PreparedStatementUtil.setValue(ps, parameters);
-                ps.executeUpdate();
-                statement = ps;
+            boolean parameterized = parameters != null && parameters.length > 0;
+            try (Statement statement = parameterized
+                    ? connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS) : connection.createStatement();
+                 var timeout = applyTimeout(statement, request.getStatementOptions().timeoutSeconds())) {
+                if (parameterized) {
+                    PreparedStatement prepared = (PreparedStatement) statement;
+                    PreparedStatementUtil.setValue(prepared, parameters);
+                    prepared.executeUpdate();
+                } else {
+                    statement.executeUpdate(sql, Statement.RETURN_GENERATED_KEYS);
+                }
+                if (keyType == void.class || statement.getUpdateCount() == 0) return null;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    return keys.next() ? keys.getObject(1, keyType) : null;
+                }
             }
-
-            if (keyType == void.class) return null;
-            if (statement.getUpdateCount() == 0) return null;
-            resultSet = statement.getGeneratedKeys();
-            return resultSet.next() ? resultSet.getObject(1, keyType) : null;
         } catch (Exception e) {
             throw convertToHiSqlException(sql, e);
         } finally {
-            closeAll(sql, connection, resultSet);
+            releaseConnection(connection);
         }
     }
 
@@ -198,7 +267,15 @@ public interface SQLBasicService {
             String sql
             , Object... parameters
     ) {
-        long longValue = updateLarge(sql, parameters);
+        return toUpdateCount(updateLarge(sql, parameters));
+    }
+
+    default int update(SQLRequest request) {
+        if (!request.hasMetadata()) return update(request.getSql(), request.getParameters());
+        return toUpdateCount(updateLarge(request));
+    }
+
+    private static int toUpdateCount(long longValue) {
         return longValue > Integer.MAX_VALUE ? Integer.MAX_VALUE : Integer.MIN_VALUE > longValue ? Integer.MIN_VALUE : (int) longValue;
     }
 
@@ -206,26 +283,35 @@ public interface SQLBasicService {
             String sql
             , Object... parameters
     ) {
-        SqlLogContext.debug(sql);
+        return executeUpdate(SQLRequest.of(sql, parameters));
+    }
+
+    default long updateLarge(SQLRequest request) {
+        if (!request.hasMetadata()) return updateLarge(request.getSql(), request.getParameters());
+        return executeUpdate(request);
+    }
+
+    private long executeUpdate(SQLRequest request) {
+        String sql = request.getSql();
+        Object[] parameters = request.getParameters();
+        SqlLogContext.debug(request);
         Connection connection = null;
-        ResultSet resultSet = null;
         try {
             connection = getConnection();
-            Statement statement;
-            if (parameters == null || parameters.length == 0) {
-                statement = connection.createStatement();
-                statement.executeUpdate(sql);
-            } else {
-                PreparedStatement ps = connection.prepareStatement(sql);
-                statement = ps;
-                PreparedStatementUtil.setValue(ps, parameters);
-                ps.executeUpdate();
+            try (Statement statement = createStatement(connection, sql, parameters);
+                 var timeout = applyTimeout(statement, request.getStatementOptions().timeoutSeconds())) {
+                if (statement instanceof PreparedStatement prepared) {
+                    PreparedStatementUtil.setValue(prepared, parameters);
+                    prepared.executeUpdate();
+                } else {
+                    statement.executeUpdate(sql);
+                }
+                return statement.getLargeUpdateCount();
             }
-            return statement.getLargeUpdateCount();
         } catch (Exception e) {
             throw convertToHiSqlException(sql, e);
         } finally {
-            closeAll(sql, connection, resultSet);
+            releaseConnection(connection);
         }
     }
 
@@ -276,11 +362,20 @@ public interface SQLBasicService {
         }
     }
 
+    default <R> R connection(SQLRequest request, ConnectionCallback<R> callback) {
+        return connection(request.getSql(), request.getParameters(), callback);
+    }
+
     default <R> R prepared(
             String sql
             , PreparedStatementCallback<R> callback
     ) {
         return execute(sql, callback);
+    }
+
+    default <R> R prepared(SQLRequest request, PreparedStatementCallback<R> callback) {
+        if (!request.hasMetadata()) return prepared(request.getSql(), callback);
+        return executePrepared(request, callback);
     }
 
     <T> Page<T> toPage(
@@ -290,4 +385,14 @@ public interface SQLBasicService {
             , Object[] parameters
     );
 
+    default <T> Page<T> toPage(Pagination pagination, List<T> list, SQLRequest request) {
+        return toPage(pagination, list, request.getSql(), request.getParameters());
+    }
+
+}
+
+@FunctionalInterface
+interface QueryTimeout extends AutoCloseable {
+    @Override
+    void close() throws SQLException;
 }

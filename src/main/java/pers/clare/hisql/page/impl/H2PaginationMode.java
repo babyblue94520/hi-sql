@@ -4,6 +4,7 @@ import pers.clare.hisql.exception.HiSqlException;
 import pers.clare.hisql.page.Pagination;
 import pers.clare.hisql.page.PaginationMode;
 import pers.clare.hisql.service.SQLTypeService;
+import pers.clare.hisql.store.SQLRequest;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,7 +32,17 @@ public class H2PaginationMode implements PaginationMode {
             , Object[] parameters
     ) {
         String virtualTotalSql = "EXPLAIN ANALYZE " + sql;
-        String result = service.find(String.class, virtualTotalSql, parameters);
+        return readVirtualTotal(virtualTotalSql, service.find(String.class, virtualTotalSql, parameters));
+    }
+
+    @Override
+    public long getVirtualTotal(SQLTypeService service, SQLRequest request) {
+        if (!request.hasMetadata()) return getVirtualTotal(service, request.getSql(), request.getParameters());
+        String virtualTotalSql = "EXPLAIN ANALYZE " + request.getSql();
+        return readVirtualTotal(virtualTotalSql, service.find(request.withSql(virtualTotalSql), String.class));
+    }
+
+    private long readVirtualTotal(String virtualTotalSql, String result) {
         Matcher matcher = scanCountPattern.matcher(result);
         if (matcher.find()) {
             String countString = matcher.group(1);
