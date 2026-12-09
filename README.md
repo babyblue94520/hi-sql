@@ -49,9 +49,9 @@ for application-level changes.
 
 ```xml
 <dependency>
-    <groupId>io.github.babyblue94520</groupId>
-    <artifactId>hi-sql</artifactId>
-    <version>2.0.0</version>
+  <groupId>io.github.babyblue94520</groupId>
+  <artifactId>hi-sql</artifactId>
+  <version>2.1.0-RELEASE</version>
 </dependency>
 ```
 

@@ -48,9 +48,9 @@ Spring Boot 2 / Spring Framework 5 專案請繼續使用 Hi SQL
 
 ```xml
 <dependency>
-    <groupId>io.github.babyblue94520</groupId>
-    <artifactId>hi-sql</artifactId>
-    <version>2.0.0</version>
+  <groupId>io.github.babyblue94520</groupId>
+  <artifactId>hi-sql</artifactId>
+  <version>2.1.0-RELEASE</version>
 </dependency>
 ```
 
