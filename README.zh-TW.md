@@ -20,11 +20,11 @@ Hi SQL 直接使用原生 SQL，讓開發者能完全掌握查詢邏輯，同時
 
 ## Java 與 Spring 版本對照
 
-| Hi SQL Maven 版本 | 最低 Java 版本 | Spring Boot | Spring Framework | 建置使用的 Spring Boot 版本 |
-| --- | --- | --- | --- | --- |
-| `3.0.0-SNAPSHOT`（開發版） | 17 | 4.x | 7.x | 4.2.0 |
-| `2.1.0-RELEASE`、`2.0.0-RELEASE` | 17 | 3.x | 6.x | 3.5.16 |
-| `1.4.1.1-RELEASE` | 11 | 2.x | 5.x | 2.5.6 |
+| Hi SQL Maven 版本                 | 最低 Java 版本 | Spring Boot | Spring Framework | 建置使用的 Spring Boot 版本 |
+|---------------------------------|------------|-------------|------------------|----------------------|
+| `3.0.0-RELEASE`                 | 17         | 4.x         | 7.x              | 4.2.0                |
+| `2.1.0-RELEASE`、`2.0.0-RELEASE` | 17         | 3.x         | 6.x              | 3.5.16               |
+| `1.4.1.1-RELEASE`               | 11         | 2.x         | 5.x              | 2.5.6                |
 
 ### 從 1.x 升級
 
