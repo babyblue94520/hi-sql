@@ -18,12 +18,13 @@ Hi SQL 是一個簡單且具備高彈性的純 __SQL__ 套件。
 
 Hi SQL 直接使用原生 SQL，讓開發者能完全掌握查詢邏輯，同時保有開發效率。
 
-## 系統需求
+## Java 與 Spring 版本對照
 
-* Spring Boot 3.x / Spring Framework 6.x
-* Java 17+
-
-Hi SQL 2.0.0 使用 Spring Boot 3.5.16 建置與測試。
+| Hi SQL Maven 版本 | 最低 Java 版本 | Spring Boot | Spring Framework | 建置使用的 Spring Boot 版本 |
+| --- | --- | --- | --- | --- |
+| `3.0.0-SNAPSHOT`（開發版） | 17 | 4.x | 7.x | 4.2.0 |
+| `2.1.0-RELEASE`、`2.0.0-RELEASE` | 17 | 3.x | 6.x | 3.5.16 |
+| `1.4.1.1-RELEASE` | 11 | 2.x | 5.x | 2.5.6 |
 
 ### 從 1.x 升級
 
@@ -45,6 +46,8 @@ Spring Boot 2 / Spring Framework 5 專案請繼續使用 Hi SQL
 ## 快速開始
 
 ### Maven 相依
+
+以下範例適用於 Spring Boot 3。請依上方對照表選擇專案所需的版本。
 
 ```xml
 <dependency>

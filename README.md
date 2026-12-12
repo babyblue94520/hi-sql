@@ -18,12 +18,13 @@ While there are many __ORM Frameworks__ available, you may face the following ch
 
 Hi SQL uses native SQL directly, allowing developers to have full control over query logic while maintaining development efficiency.
 
-## Requirements
+## Java and Spring compatibility
 
-* Spring Boot 3.x / Spring Framework 6.x
-* Java 17+
-
-Hi SQL 2.0.0 is built and tested with Spring Boot 3.5.16.
+| Hi SQL Maven version | Minimum Java | Spring Boot | Spring Framework | Spring Boot build version |
+| --- | --- | --- | --- | --- |
+| `3.0.0-SNAPSHOT` (development) | 17 | 4.x | 7.x | 4.2.0 |
+| `2.1.0-RELEASE`, `2.0.0-RELEASE` | 17 | 3.x | 6.x | 3.5.16 |
+| `1.4.1.1-RELEASE` | 11 | 2.x | 5.x | 2.5.6 |
 
 ### Migrating from 1.x
 
@@ -46,6 +47,8 @@ for application-level changes.
 ## Quick Start
 
 ### Maven Dependency
+
+The example uses Spring Boot 3. Use the compatibility table to select the version for your application.
 
 ```xml
 <dependency>
